@@ -359,14 +359,18 @@ func aggregate(context, events, raw, streaming) {
     for event in events {
         if type(event) != "dict" || has_key(event,"error") { return {"ok":false} }
         candidate := candidate_for(event)
-        if has_key(event,"candidates") || has_key(event,"promptFeedback") || has_key(event,"usageMetadata") { recognized = true }
-        usage = add_usage(usage,event)
+        has_usage := has_key(event,"usageMetadata")
+        has_feedback := has_key(event,"promptFeedback")
+        if !recognized && (has_key(event,"candidates") || has_feedback || has_usage) { recognized = true }
+        if has_usage { usage = add_usage(usage,event) }
         event_id := get(event,"responseId","")
         version := get(event,"modelVersion","")
         if type(event_id) == "string" && event_id != "" { request_id = event_id }
         if type(version) == "string" && version != "" { model = version }
-        block_reason := get(get(event,"promptFeedback",{}),"blockReason","")
-        if type(block_reason) == "string" && block_reason != "" && block_reason != "BLOCK_REASON_UNSPECIFIED" { blocked = true }
+        if !blocked && has_feedback {
+            block_reason := get(event["promptFeedback"],"blockReason","")
+            if type(block_reason) == "string" && block_reason != "" && block_reason != "BLOCK_REASON_UNSPECIFIED" { blocked = true }
+        }
         finish := get(candidate,"finishReason","")
         if type(finish) == "string" && finish != "" { reason = finish }
         parts := get(get(candidate,"content",{}),"parts",[])
