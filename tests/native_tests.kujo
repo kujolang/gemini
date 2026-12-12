@@ -8,6 +8,7 @@ test "native streaming uses Gemini SSE and keeps all candidates" {
         assert_equal(url,"https://api.example/v1beta/models/gemini-test:streamGenerateContent?alt=sse")
         assert_equal(options["redirects"],"none")
         assert_equal(options["timeout"],7)
+        assert_equal(options["max_response_bytes"],8388608)
         assert_equal(options["stream"],true)
         assert_equal(options["_headers"]["Accept"],"text/event-stream")
         body := parse_json(options["_body"])
@@ -51,4 +52,16 @@ test "malformed native transport reply returns a structured failure" {
     result := client_generate_content(client,"gemini-test",[],{})
     assert_false(result["ok"])
     assert_equal(result["message"],"Gemini transport must return a Result.")
+}
+
+test "native responses reject invalid bodies and stream chunks over the byte budget" {
+    client := create_client({"api_key":"fixture-key","transport":func(url, options) {
+        return Ok({"_status":200,"_body":{}})
+    }})
+    reply := client_generate_content(client,"gemini-test",[],{})
+    assert_equal(reply["message"],"Gemini returned an invalid or oversized response body.")
+    frame := "é"
+    for index in range(0, 22) { frame = frame + frame }
+    assert_equal(byte_length(frame),8388608)
+    assert_false(parse_stream([frame,"x"],"")["ok"])
 }

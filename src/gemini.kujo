@@ -1,4 +1,5 @@
 CHAT_BASE := "https://generativelanguage.googleapis.com/v1beta"
+RESPONSE_LIMIT := 8388608
 
 func get(value, key, fallback) {
     if type(value) == "dict" && has_key(value, key) { return value[key] }
@@ -60,10 +61,15 @@ func parse_stream_impl(chunks, body) {
     failed := {"ok":false,"events":[]}
     combined := body
     if type(chunks) == "array" && len(chunks) > 0 {
-        for chunk in chunks { if type(chunk) != "string" { return failed } }
+        size := 0
+        for chunk in chunks {
+            if type(chunk) != "string" { return failed }
+            size = size + byte_length(chunk)
+            if size > RESPONSE_LIMIT { return failed }
+        }
         combined = join(chunks,"")
     }
-    if type(combined) != "string" { return failed }
+    if type(combined) != "string" || byte_length(combined) > RESPONSE_LIMIT { return failed }
     if contains(combined,"\r") > 0 { combined = replace(replace(combined,"\r\n","\n"),"\r","\n") }
     blocks := split(combined,"\n\n")
     events := range(0,len(blocks))
@@ -125,10 +131,13 @@ func decode_reply(response, key, streaming) {
         return {"ok":false,"message":"Gemini returned an invalid HTTP status."}
     }
     body := get(response,"_body",get(response,"body",""))
+    if type(body) != "string" || byte_length(body) > RESPONSE_LIMIT {
+        return {"ok":false,"status_code":status,"message":"Gemini returned an invalid or oversized response body."}
+    }
     headers := get(response,"_headers",{})
     request_id := redact(get(headers,"x-request-id",""),key)
     data := null
-    if type(body) == "string" && body != "" && (!streaming || status < 200 || status > 299 || starts_with(trim(body),"{")) {
+    if body != "" && (!streaming || status < 200 || status > 299 || starts_with(trim(body),"{")) {
         try { data = redact_value(parse_json(body),key) } except error { data = null }
     }
     if status < 200 || status > 299 || (type(data) == "dict" && has_key(data,"error")) {
@@ -168,7 +177,7 @@ func call(client, method, path, payload, streaming) {
     headers := {"x-goog-api-key":key}
     if method == "POST" { headers["Content-Type"] := "application/json" }
     if streaming { headers["Accept"] := "text/event-stream" }
-    options := {"method":method,"timeout":timeout,"redirects":"none","_headers":headers}
+    options := {"method":method,"timeout":timeout,"redirects":"none","max_response_bytes":RESPONSE_LIMIT,"_headers":headers}
     if type(payload) == "dict" { options["_body"] := to_json(payload) }
     if streaming { options["stream"] := true }
     transport := get(client,"transport",null)
