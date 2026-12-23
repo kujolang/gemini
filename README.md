@@ -1,6 +1,6 @@
 # Kujo Gemini Provider
 
-[![Version](https://img.shields.io/badge/version-0.1.3-black)](https://github.com/kujolang/gemini/tree/v0.1.3)
+[![Version](https://img.shields.io/badge/version-0.2.0-black)](https://github.com/kujolang/gemini/releases/tag/v0.2.0)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 [![built with Kujo](https://img.shields.io/badge/built%20with-Kujo-white.svg)](https://github.com/kujolang/kujo)
 
@@ -8,17 +8,17 @@ Native Google Gemini Developer API support for Kujo, with normalized AI SDK inte
 
 ## Install
 
+Verified offline with Kujo 1.11.0 and Kennel 1.2.1. The package pins AI SDK commit f3126dded28102f40d0ddecd50a559105c66f905. This commit is newer than AI SDK v1.2.0. The driver tests require the pinned SDK and fail with v1.2.0.
+
 The current branch requires Kujo 1.6.0 or newer.
 
 ```bash
 kujo run /path/to/kennel/kennel.kujo \
-  -- add github:kujolang/gemini@e361f443f89b48f6ce733e4786cbdbebabb09aba \
+  -- add github:kujolang/gemini@v0.2.0 \
   --alias gemini
 kujo run /path/to/kennel/kennel.kujo -- install
 export GEMINI_API_KEY=your-key
 ```
-
-The `v0.1.3` tag packages the preceding driver.
 
 ## 30-second quick start
 
